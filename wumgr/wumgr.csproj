@@ -103,6 +103,10 @@
     <Compile Include="Common\MiscFunc.cs" />
     <Compile Include="Common\ServiceHelper.cs" />
     <Compile Include="MsUpdate.cs" />
+    <Compile Include="Theme.cs" />
+    <Compile Include="ThemeControls.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="Translate.cs" />
     <Compile Include="UpdateDownloader.cs" />
     <Compile Include="Common\WinConsole.cs" />

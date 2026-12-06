@@ -290,6 +290,12 @@ namespace wumgr
             InsertMenu(MenuHandle, 6, MF_BYPOSITION | MF_POPUP, (int)mToolsMenu.Handle, mToolsMenu.Text);
             InsertMenu(MenuHandle, 7, MF_BYPOSITION, MYMENU_ABOUT, menuAbout.Text);
 
+            // the scroll bar theme is lost when a control recreates its handle
+            updateView.HandleCreated += (s, e) => Theme.SetScrollBars(updateView);
+            logBox.HandleCreated += (s, e) => Theme.SetScrollBars(logBox);
+            SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+            ApplyTheme();
+
 
             UpdateCounts();
             SwitchList(UpdateLists.UpdateHistory);
@@ -385,13 +391,44 @@ namespace wumgr
         private void SetButtonImages(int dpi)
         {
             Size size = new Size(25 * dpi / 96, 25 * dpi / 96);
-            btnSearch.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_available_updates_32, size));
-            btnInstall.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_software_installer_32, size));
-            btnDownload.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_downloading_updates_32, size));
-            btnUnInstall.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_trash_32, size));
-            btnHide.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_hide_32, size));
-            btnGetLink.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_link_32, size));
-            btnCancel.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_cancel_32, size));
+            btnSearch.Image = Theme.ScaleImage(global::wumgr.Properties.Resources.icons8_available_updates_32, size);
+            btnInstall.Image = Theme.ScaleImage(global::wumgr.Properties.Resources.icons8_software_installer_32, size);
+            btnDownload.Image = Theme.ScaleImage(global::wumgr.Properties.Resources.icons8_downloading_updates_32, size);
+            btnUnInstall.Image = Theme.ScaleImage(global::wumgr.Properties.Resources.icons8_trash_32, size);
+            btnHide.Image = Theme.ScaleImage(global::wumgr.Properties.Resources.icons8_hide_32, size);
+            btnGetLink.Image = Theme.ScaleImage(global::wumgr.Properties.Resources.icons8_link_32, size);
+            btnCancel.Image = Theme.ScaleImage(global::wumgr.Properties.Resources.icons8_cancel_32, size);
+        }
+
+        private void ApplyTheme()
+        {
+            // 0 light, 1 dark, anything else follows the Windows setting until the box is clicked
+            int mode = MiscFunc.parseInt(GetConfig("DarkMode", "2"));
+            bool dark = mode == 1 || (mode != 0 && Theme.IsSystemDark());
+            chkDark.Checked = dark;
+            if (dark == Theme.Dark)
+                return;
+
+            Theme.Dark = dark;
+            Theme.Apply(this);
+            Theme.SetTitleBar(this.Handle);
+            Theme.SetScrollBars(updateView);
+            Theme.SetScrollBars(logBox);
+            SetButtonImages(DeviceDpi);
+            bUpdateList = true;
+        }
+
+        private void chkDark_Click(object sender, EventArgs e)
+        {
+            SetConfig("DarkMode", chkDark.Checked ? "1" : "0");
+            ApplyTheme();
+        }
+
+        // Windows switched between light and dark app mode
+        private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+        {
+            if (e.Category == UserPreferenceCategory.General)
+                ApplyTheme();
         }
 
         // button images are not rescaled by WinForms when the window moves to a monitor with a different DPI
@@ -442,6 +479,7 @@ namespace wumgr
                 return;
             }
 
+            SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
             agent.Progress -= OnProgress;
             agent.UpdatesChaged -= OnUpdates;
             agent.Finished -= OnFinished;
@@ -487,7 +525,7 @@ namespace wumgr
             ignoreChecks = true;
             updateView.CheckBoxes = CurrentList != UpdateLists.UpdateHistory;
             ignoreChecks = false;
-            updateView.ForeColor = updateView.CheckBoxes && !agent.IsValid() ? Color.Gray : Color.Black;
+            updateView.ForeColor = updateView.CheckBoxes && !agent.IsValid() ? Theme.ListDimText : Theme.ListText;
 
             switch (CurrentList)
             {
@@ -608,7 +646,12 @@ namespace wumgr
                 {
                     Color? color = MiscFunc.parseColor(colorStr);
                     if (color != null)
+                    {
                         item.BackColor = (Color)color;
+                        // custom colors are picked for black text
+                        if (Theme.Dark)
+                            item.ForeColor = Color.Black;
+                    }
                 }
 
                 ListViewGroup lvg = updateView.Groups[Update.Category];
@@ -1394,6 +1437,8 @@ namespace wumgr
 
             chkGrupe.Text = Translate.fmt("lbl_group");
             chkAll.Text = Translate.fmt("lbl_all");
+            chkDark.Text = Translate.fmt("lbl_dark");
+            toolTip.SetToolTip(chkDark, Translate.fmt("tip_dark"));
 
             lblSupport.Text = Translate.fmt("lbl_support");
             lblPatreon.Text = Translate.fmt("lbl_patreon");
