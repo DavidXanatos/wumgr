@@ -121,14 +121,8 @@ namespace wumgr
                 this.Text = string.Format("{0} v{1} by David Xanatos", Program.mName, Program.mVersion);
 
             Localize();
-
-            btnSearch.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_available_updates_32, new Size(25, 25)));
-            btnInstall.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_software_installer_32, new Size(25, 25)));
-            btnDownload.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_downloading_updates_32, new Size(25, 25)));
-            btnUnInstall.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_trash_32, new Size(25, 25)));
-            btnHide.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_hide_32, new Size(25, 25)));
-            btnGetLink.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_link_32, new Size(25, 25)));
-            btnCancel.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_cancel_32, new Size(25, 25)));
+            // changed to high res option for high res DPI awareness
+            SetButtonImages(DeviceDpi);
 
             AppLog.Logger += LineLogger;
 
@@ -259,7 +253,8 @@ namespace wumgr
 
             LoadProviders(source);
 
-            mSearchBoxHeight = this.panelList.RowStyles[2].Height;
+            // stored unscaled so it can be rescaled for the current DPI
+            mSearchBoxHeight = this.panelList.RowStyles[2].Height * 96 / DeviceDpi;
             this.panelList.RowStyles[2].Height = 0;
 
             chkGrupe.Checked = MiscFunc.parseInt(GetConfig("GroupUpdates", "1")) != 0;
@@ -383,7 +378,27 @@ namespace wumgr
 
         private void WuMgr_Load(object sender, EventArgs e)
         {
-            this.Width = 900;
+            // changed from hard coded value
+            this.Width = LogicalToDeviceUnits(900);
+        }
+
+        private void SetButtonImages(int dpi)
+        {
+            Size size = new Size(25 * dpi / 96, 25 * dpi / 96);
+            btnSearch.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_available_updates_32, size));
+            btnInstall.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_software_installer_32, size));
+            btnDownload.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_downloading_updates_32, size));
+            btnUnInstall.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_trash_32, size));
+            btnHide.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_hide_32, size));
+            btnGetLink.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_link_32, size));
+            btnCancel.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_cancel_32, size));
+        }
+
+        // button images are not rescaled by WinForms when the window moves to a monitor with a different DPI
+        protected override void OnDpiChanged(DpiChangedEventArgs e)
+        {
+            base.OnDpiChanged(e);
+            SetButtonImages(e.DeviceDpiNew);
         }
 
         private int GetAutoUpdateDue()
@@ -1424,7 +1439,8 @@ namespace wumgr
         {
             if (keyData == (Keys.Control | Keys.F))
             {
-                this.panelList.RowStyles[2].Height = mSearchBoxHeight;
+                // scaled to the DPI of the monitor the window is on
+                this.panelList.RowStyles[2].Height = mSearchBoxHeight * DeviceDpi / 96;
                 this.txtFilter.SelectAll();
                 this.txtFilter.Focus();
                 return true;
