@@ -1,5 +1,17 @@
 # WuMgr
 
+## [1.2] - 2026-12-07
+### Added
+- Dark mode, automatic follows windows settings (in windows 10+). For when necessary a small toggle checkbox is there.
+- Tooltips for all controls (English only for now)
+
+### Fixed
+- High DPI: the DpiAwareness setting added in 1.1 never worked.
+
+### Changed
+- Requires .NET Framework 4.8 (was 4.6.1 and was not getting great results at 4K 150%) - hence the extra zip for windows 7 to insall the certificate, in case they are airgapped. 
+
+
 ## Overview
 WuMgr (Update Manager for Windows) is a tool to manage updates of Microsoft products on the Windows operating system.
 It uses the ["Windows Update Agent API"](https://docs.microsoft.com/en-us/windows/win32/wua_sdk/portal-client) to identify as well as download and install missing updates.
