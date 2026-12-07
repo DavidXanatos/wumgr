@@ -164,6 +164,10 @@ namespace wumgr
         private const int WM_NOTIFY = 0x004E;
         private const int WM_REFLECT = 0x2000;
         private const int LVM_GETHEADER = (LVM_FIRST + 31);
+        private const int LVM_GETGROUPSTATE = (LVM_FIRST + 92);
+        private const int LVM_GETGROUPRECT = (LVM_FIRST + 98);
+        private const int LVGGR_HEADER = 1;
+        private const int LVGGR_LABEL = 2;
         private const int NM_CUSTOMDRAW = -12;
         private const int CDDS_PREPAINT = 0x1;
         private const int CDDS_POSTPAINT = 0x2;
@@ -267,7 +271,10 @@ namespace wumgr
             return true;
         }
 
-        // paints the group titles over the ones drawn by Windows, whose dark blue can not be changed, returns true when the message was handled
+        [DllImport("User32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int Msg, IntPtr wParam, ref RECT lParam);
+
+        // paints the group title, line and collapse arrow over the ones drawn by Windows, whose dark colors can not be changed, returns true when the message was handled
         private bool DrawGroup(ref Message m)
         {
             if (((NMHDR)m.GetLParam(typeof(NMHDR))).code != NM_CUSTOMDRAW)
@@ -282,10 +289,33 @@ namespace wumgr
                     if (GetGroupID(group) == (int)cd.nmcd.dwItemSpec)
                         using (Graphics g = Graphics.FromHdc(cd.nmcd.hdc))
                         using (SolidBrush back = new SolidBrush(BackColor))
+                        using (Pen line = new Pen(mHeaderLine))
                         {
                             Rectangle rect = Rectangle.FromLTRB(cd.rcText.left, cd.rcText.top, cd.rcText.right, cd.rcText.bottom);
                             g.FillRectangle(back, rect);
+
+                            RECT header = new RECT(), label = new RECT();
+                            header.top = LVGGR_HEADER;
+                            label.top = LVGGR_LABEL;
+                            SendMessage(Handle, LVM_GETGROUPRECT, cd.nmcd.dwItemSpec, ref header);
+                            SendMessage(Handle, LVM_GETGROUPRECT, cd.nmcd.dwItemSpec, ref label);
+                            rect = Rectangle.FromLTRB(label.left, rect.Top, rect.Right, rect.Bottom);
                             TextRenderer.DrawText(g, group.Header, Font, rect, mHeaderFore, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                            int state = (int)SendMessage(Handle, LVM_GETGROUPSTATE, cd.nmcd.dwItemSpec, (IntPtr)(ListViewGroupState.Collapsed | ListViewGroupState.Collapsible));
+                            bool collapsible = (state & (int)ListViewGroupState.Collapsible) != 0;
+
+                            // same places as the line and arrow of Windows, measured on a 31 pixel high header
+                            int height = header.bottom - header.top, size = height / 6;
+                            int x = header.right - height * 17 / 31, y = header.top + height * 14 / 31;
+                            g.DrawLine(line, label.right + size, y, collapsible ? x - height * 17 / 31 : header.right - size, y);
+                            if (collapsible)
+                            {
+                                // the arrow points down while the group is collapsed
+                                int dir = (state & (int)ListViewGroupState.Collapsed) != 0 ? 1 : -1;
+                                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                                using (Pen arrow = new Pen(mHeaderFore, Math.Max(2, size / 2)))
+                                    g.DrawLines(arrow, new Point[] { new Point(x - size, y - dir * size / 2), new Point(x, y + dir * size / 2), new Point(x + size, y - dir * size / 2) });
+                            }
                         }
             m.Result = (IntPtr)CDRF_NOTIFYPOSTPAINT;
             return true;

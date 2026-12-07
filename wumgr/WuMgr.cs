@@ -411,6 +411,7 @@ namespace wumgr
 
             Theme.Dark = dark;
             Theme.Apply(this);
+            Theme.SetToolTip(toolTip);
             Theme.SetTitleBar(this.Handle);
             Theme.SetScrollBars(updateView);
             Theme.SetScrollBars(logBox);
@@ -1478,6 +1479,36 @@ namespace wumgr
             chkStore.Text = Translate.fmt("lbl_store");
             chkDrivers.Text = Translate.fmt("lbl_drv");
 
+            // tooltips for the controls that had none
+            toolTip.SetToolTip(btnWinUpd, Translate.fmt("tip_wu"));
+            toolTip.SetToolTip(btnInstalled, Translate.fmt("tip_installed"));
+            toolTip.SetToolTip(btnHidden, Translate.fmt("tip_hidden"));
+            toolTip.SetToolTip(btnHistory, Translate.fmt("tip_history"));
+            toolTip.SetToolTip(chkAll, Translate.fmt("tip_all"));
+            toolTip.SetToolTip(chkGrupe, Translate.fmt("tip_group"));
+            toolTip.SetToolTip(lblPatreon, "https://www.patreon.com/DavidXanatos");
+            toolTip.SetToolTip(txtFilter, Translate.fmt("tip_filter"));
+            toolTip.SetToolTip(btnSearchOff, Translate.fmt("tip_filter_off"));
+            toolTip.SetToolTip(dlSource, Translate.fmt("tip_source"));
+            toolTip.SetToolTip(chkOffline, Translate.fmt("tip_off"));
+            toolTip.SetToolTip(chkDownload, Translate.fmt("tip_cab"));
+            toolTip.SetToolTip(chkManual, Translate.fmt("tip_man"));
+            toolTip.SetToolTip(chkOld, Translate.fmt("tip_old"));
+            toolTip.SetToolTip(chkMsUpd, Translate.fmt("tip_ms"));
+            toolTip.SetToolTip(dlAutoCheck, Translate.fmt("tip_ac"));
+            toolTip.SetToolTip(chkNoUAC, Translate.fmt("tip_uac"));
+            toolTip.SetToolTip(chkBlockMS, Translate.fmt("tip_block_ms"));
+            toolTip.SetToolTip(radDisable, Translate.fmt("tip_au_off"));
+            toolTip.SetToolTip(radNotify, Translate.fmt("tip_au_notify"));
+            toolTip.SetToolTip(radDownload, Translate.fmt("tip_au_dl"));
+            toolTip.SetToolTip(radSchedule, Translate.fmt("tip_au_time"));
+            toolTip.SetToolTip(radDefault, Translate.fmt("tip_au_def"));
+            toolTip.SetToolTip(dlShDay, Translate.fmt("tip_sh_day"));
+            toolTip.SetToolTip(dlShTime, Translate.fmt("tip_sh_time"));
+            toolTip.SetToolTip(chkDisableAU, Translate.fmt("tip_au_dissable"));
+            toolTip.SetToolTip(chkHideWU, Translate.fmt("tip_hide_wu"));
+            toolTip.SetToolTip(chkStore, Translate.fmt("tip_store"));
+            toolTip.SetToolTip(chkDrivers, Translate.fmt("tip_drv"));
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)

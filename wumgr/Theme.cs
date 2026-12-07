@@ -29,6 +29,11 @@ namespace wumgr
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
         private static extern int SetWindowTheme(IntPtr hwnd, string appName, string idList);
 
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
+
+        private const int LVM_GETTOOLTIPS = 0x1000 + 78;
+
         // true when Windows is set to dark app mode, false on versions without the setting
         public static bool IsSystemDark()
         {
@@ -118,14 +123,35 @@ namespace wumgr
             catch { }
         }
 
-        // dark scroll bars, ignored by Windows versions that do not have the theme
+        // dark scroll bars and, for a list, its own tooltip window, ignored by Windows versions that do not have the theme
         public static void SetScrollBars(Control ctl)
         {
             try
             {
-                SetWindowTheme(ctl.Handle, Dark ? "DarkMode_Explorer" : null, null);
+                string theme = Dark ? "DarkMode_Explorer" : null;
+                SetWindowTheme(ctl.Handle, theme, null);
+                if (ctl is ListView)
+                    SetWindowTheme(SendMessage(ctl.Handle, LVM_GETTOOLTIPS, IntPtr.Zero, IntPtr.Zero), theme, null);
             }
             catch { }
+        }
+
+        // Windows ignores the tooltip colors while visual styles are on, so the tooltips are drawn here in dark mode
+        public static void SetToolTip(ToolTip tip)
+        {
+            tip.OwnerDraw = Dark;
+            tip.BackColor = Dark ? Button : SystemColors.Info;
+            tip.ForeColor = Dark ? Text : SystemColors.InfoText;
+            tip.Draw -= DrawToolTip;
+            tip.Draw += DrawToolTip;
+        }
+
+        private static void DrawToolTip(object sender, DrawToolTipEventArgs e)
+        {
+            e.DrawBackground();
+            using (Pen pen = new Pen(Border))
+                e.Graphics.DrawRectangle(pen, 0, 0, e.Bounds.Width - 1, e.Bounds.Height - 1);
+            e.DrawText();
         }
 
         // resizes an icon, in dark mode black line art is turned into the text color
