@@ -39,6 +39,7 @@
             this.chkGrupe = new System.Windows.Forms.CheckBox();
             this.chkAll = new System.Windows.Forms.CheckBox();
             this.lblPatreon = new System.Windows.Forms.LinkLabel();
+            this.chkDark = new System.Windows.Forms.CheckBox();
             this.updateView = new wumgr.ListViewExtended();
             this.columnHeader1 = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
             this.columnHeader2 = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
@@ -68,12 +69,12 @@
             this.btnInstalled = new System.Windows.Forms.CheckBox();
             this.btnWinUpd = new System.Windows.Forms.CheckBox();
             this.lblStatus = new System.Windows.Forms.Label();
-            this.tabs = new System.Windows.Forms.TabControl();
+            this.tabs = new wumgr.TabControlEx();
             this.tabOptions = new System.Windows.Forms.TabPage();
             this.gbStartup = new System.Windows.Forms.GroupBox();
             this.chkNoUAC = new System.Windows.Forms.CheckBox();
-            this.dlAutoCheck = new System.Windows.Forms.ComboBox();
-            this.dlSource = new System.Windows.Forms.ComboBox();
+            this.dlAutoCheck = new wumgr.ComboBoxEx();
+            this.dlSource = new wumgr.ComboBoxEx();
             this.chkOffline = new System.Windows.Forms.CheckBox();
             this.chkMsUpd = new System.Windows.Forms.CheckBox();
             this.chkOld = new System.Windows.Forms.CheckBox();
@@ -91,8 +92,8 @@
             this.chkBlockMS = new System.Windows.Forms.CheckBox();
             this.radNotify = new System.Windows.Forms.RadioButton();
             this.radDisable = new System.Windows.Forms.RadioButton();
-            this.dlShDay = new System.Windows.Forms.ComboBox();
-            this.dlShTime = new System.Windows.Forms.ComboBox();
+            this.dlShDay = new wumgr.ComboBoxEx();
+            this.dlShTime = new wumgr.ComboBoxEx();
             this.tableLayoutPanel1 = new System.Windows.Forms.TableLayoutPanel();
             this.panelList.SuspendLayout();
             this.tableLayoutPanel7.SuspendLayout();
@@ -155,12 +156,14 @@
             this.tableLayoutPanel7.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.tableLayoutPanel7.ColumnCount = 4;
+            this.tableLayoutPanel7.ColumnCount = 5;
             this.tableLayoutPanel7.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
             this.tableLayoutPanel7.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
             this.tableLayoutPanel7.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
             this.tableLayoutPanel7.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-            this.tableLayoutPanel7.Controls.Add(this.lblSupport, 3, 0);
+            this.tableLayoutPanel7.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
+            this.tableLayoutPanel7.Controls.Add(this.lblSupport, 4, 0);
+            this.tableLayoutPanel7.Controls.Add(this.chkDark, 3, 0);
             this.tableLayoutPanel7.Controls.Add(this.chkGrupe, 1, 0);
             this.tableLayoutPanel7.Controls.Add(this.chkAll, 0, 0);
             this.tableLayoutPanel7.Controls.Add(this.lblPatreon, 2, 0);
@@ -224,7 +227,21 @@
             this.lblPatreon.TabStop = true;
             this.lblPatreon.Text = "Support WuMgr on Patreon";
             this.lblPatreon.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.lblPatreon_LinkClicked);
-            // 
+            //
+            // chkDark
+            //
+            this.chkDark.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom)
+            | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.chkDark.AutoSize = true;
+            this.chkDark.Location = new System.Drawing.Point(338, 3);
+            this.chkDark.Name = "chkDark";
+            this.chkDark.Size = new System.Drawing.Size(79, 17);
+            this.chkDark.TabIndex = 3;
+            this.chkDark.Text = "Dark Mode";
+            this.chkDark.UseVisualStyleBackColor = true;
+            this.chkDark.Click += new System.EventHandler(this.chkDark_Click);
+            //
             // updateView
             // 
             this.updateView.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
@@ -976,12 +993,12 @@
         private System.Windows.Forms.Label lblStatus;
         private System.Windows.Forms.CheckBox chkBlockMS;
         private System.Windows.Forms.CheckBox chkDrivers;
-        private System.Windows.Forms.ComboBox dlShTime;
-        private System.Windows.Forms.ComboBox dlShDay;
+        private ComboBoxEx dlShTime;
+        private ComboBoxEx dlShDay;
         private System.Windows.Forms.CheckBox chkNoUAC;
         private System.Windows.Forms.CheckBox chkMsUpd;
         private System.Windows.Forms.CheckBox chkOld;
-        private System.Windows.Forms.ComboBox dlSource;
+        private ComboBoxEx dlSource;
         private System.Windows.Forms.CheckBox chkOffline;
         private System.Windows.Forms.CheckBox chkDownload;
         private System.Windows.Forms.CheckBox chkManual;
@@ -997,9 +1014,9 @@
         private System.Windows.Forms.ColumnHeader columnHeader4;
         private System.Windows.Forms.ColumnHeader columnHeader5;
         private System.Windows.Forms.ColumnHeader columnHeader6;
-        private System.Windows.Forms.TabControl tabs;
+        private TabControlEx tabs;
         private System.Windows.Forms.TabPage tabOptions;
-        private System.Windows.Forms.ComboBox dlAutoCheck;
+        private ComboBoxEx dlAutoCheck;
         private System.Windows.Forms.CheckBox chkAutoRun;
         private System.Windows.Forms.TabPage tabAU;
         private System.Windows.Forms.CheckBox chkStore;
@@ -1016,6 +1033,7 @@
         private System.Windows.Forms.TextBox txtFilter;
         private System.Windows.Forms.Label lblSearch;
         private System.Windows.Forms.CheckBox chkGrupe;
+        private System.Windows.Forms.CheckBox chkDark;
         private System.Windows.Forms.CheckBox chkAll;
         private System.Windows.Forms.LinkLabel lblPatreon;
     }

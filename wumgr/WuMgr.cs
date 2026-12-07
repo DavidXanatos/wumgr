@@ -121,14 +121,8 @@ namespace wumgr
                 this.Text = string.Format("{0} v{1} by David Xanatos", Program.mName, Program.mVersion);
 
             Localize();
-
-            btnSearch.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_available_updates_32, new Size(25, 25)));
-            btnInstall.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_software_installer_32, new Size(25, 25)));
-            btnDownload.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_downloading_updates_32, new Size(25, 25)));
-            btnUnInstall.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_trash_32, new Size(25, 25)));
-            btnHide.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_hide_32, new Size(25, 25)));
-            btnGetLink.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_link_32, new Size(25, 25)));
-            btnCancel.Image = (Image)(new Bitmap(global::wumgr.Properties.Resources.icons8_cancel_32, new Size(25, 25)));
+            // changed to high res option for high res DPI awareness
+            SetButtonImages(DeviceDpi);
 
             AppLog.Logger += LineLogger;
 
@@ -259,7 +253,8 @@ namespace wumgr
 
             LoadProviders(source);
 
-            mSearchBoxHeight = this.panelList.RowStyles[2].Height;
+            // stored unscaled so it can be rescaled for the current DPI
+            mSearchBoxHeight = this.panelList.RowStyles[2].Height * 96 / DeviceDpi;
             this.panelList.RowStyles[2].Height = 0;
 
             chkGrupe.Checked = MiscFunc.parseInt(GetConfig("GroupUpdates", "1")) != 0;
@@ -294,6 +289,12 @@ namespace wumgr
             InsertMenu(MenuHandle, 5, MF_BYPOSITION | MF_SEPARATOR, 0, string.Empty); // <-- Add a menu seperator
             InsertMenu(MenuHandle, 6, MF_BYPOSITION | MF_POPUP, (int)mToolsMenu.Handle, mToolsMenu.Text);
             InsertMenu(MenuHandle, 7, MF_BYPOSITION, MYMENU_ABOUT, menuAbout.Text);
+
+            // the scroll bar theme is lost when a control recreates its handle
+            updateView.HandleCreated += (s, e) => Theme.SetScrollBars(updateView);
+            logBox.HandleCreated += (s, e) => Theme.SetScrollBars(logBox);
+            SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+            ApplyTheme();
 
 
             UpdateCounts();
@@ -383,7 +384,59 @@ namespace wumgr
 
         private void WuMgr_Load(object sender, EventArgs e)
         {
-            this.Width = 900;
+            // changed from hard coded value
+            this.Width = LogicalToDeviceUnits(900);
+        }
+
+        private void SetButtonImages(int dpi)
+        {
+            Size size = new Size(25 * dpi / 96, 25 * dpi / 96);
+            btnSearch.Image = Theme.ScaleImage(global::wumgr.Properties.Resources.icons8_available_updates_32, size);
+            btnInstall.Image = Theme.ScaleImage(global::wumgr.Properties.Resources.icons8_software_installer_32, size);
+            btnDownload.Image = Theme.ScaleImage(global::wumgr.Properties.Resources.icons8_downloading_updates_32, size);
+            btnUnInstall.Image = Theme.ScaleImage(global::wumgr.Properties.Resources.icons8_trash_32, size);
+            btnHide.Image = Theme.ScaleImage(global::wumgr.Properties.Resources.icons8_hide_32, size);
+            btnGetLink.Image = Theme.ScaleImage(global::wumgr.Properties.Resources.icons8_link_32, size);
+            btnCancel.Image = Theme.ScaleImage(global::wumgr.Properties.Resources.icons8_cancel_32, size);
+        }
+
+        private void ApplyTheme()
+        {
+            // 0 light, 1 dark, anything else follows the Windows setting until the box is clicked
+            int mode = MiscFunc.parseInt(GetConfig("DarkMode", "2"));
+            bool dark = mode == 1 || (mode != 0 && Theme.IsSystemDark());
+            chkDark.Checked = dark;
+            if (dark == Theme.Dark)
+                return;
+
+            Theme.Dark = dark;
+            Theme.Apply(this);
+            Theme.SetToolTip(toolTip);
+            Theme.SetTitleBar(this.Handle);
+            Theme.SetScrollBars(updateView);
+            Theme.SetScrollBars(logBox);
+            SetButtonImages(DeviceDpi);
+            bUpdateList = true;
+        }
+
+        private void chkDark_Click(object sender, EventArgs e)
+        {
+            SetConfig("DarkMode", chkDark.Checked ? "1" : "0");
+            ApplyTheme();
+        }
+
+        // Windows switched between light and dark app mode
+        private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+        {
+            if (e.Category == UserPreferenceCategory.General)
+                ApplyTheme();
+        }
+
+        // button images are not rescaled by WinForms when the window moves to a monitor with a different DPI
+        protected override void OnDpiChanged(DpiChangedEventArgs e)
+        {
+            base.OnDpiChanged(e);
+            SetButtonImages(e.DeviceDpiNew);
         }
 
         private int GetAutoUpdateDue()
@@ -427,6 +480,7 @@ namespace wumgr
                 return;
             }
 
+            SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
             agent.Progress -= OnProgress;
             agent.UpdatesChaged -= OnUpdates;
             agent.Finished -= OnFinished;
@@ -472,7 +526,7 @@ namespace wumgr
             ignoreChecks = true;
             updateView.CheckBoxes = CurrentList != UpdateLists.UpdateHistory;
             ignoreChecks = false;
-            updateView.ForeColor = updateView.CheckBoxes && !agent.IsValid() ? Color.Gray : Color.Black;
+            updateView.ForeColor = updateView.CheckBoxes && !agent.IsValid() ? Theme.ListDimText : Theme.ListText;
 
             switch (CurrentList)
             {
@@ -593,7 +647,12 @@ namespace wumgr
                 {
                     Color? color = MiscFunc.parseColor(colorStr);
                     if (color != null)
+                    {
                         item.BackColor = (Color)color;
+                        // custom colors are picked for black text
+                        if (Theme.Dark)
+                            item.ForeColor = Color.Black;
+                    }
                 }
 
                 ListViewGroup lvg = updateView.Groups[Update.Category];
@@ -1379,6 +1438,8 @@ namespace wumgr
 
             chkGrupe.Text = Translate.fmt("lbl_group");
             chkAll.Text = Translate.fmt("lbl_all");
+            chkDark.Text = Translate.fmt("lbl_dark");
+            toolTip.SetToolTip(chkDark, Translate.fmt("tip_dark"));
 
             lblSupport.Text = Translate.fmt("lbl_support");
             lblPatreon.Text = Translate.fmt("lbl_patreon");
@@ -1418,13 +1479,44 @@ namespace wumgr
             chkStore.Text = Translate.fmt("lbl_store");
             chkDrivers.Text = Translate.fmt("lbl_drv");
 
+            // tooltips for the controls that had none
+            toolTip.SetToolTip(btnWinUpd, Translate.fmt("tip_wu"));
+            toolTip.SetToolTip(btnInstalled, Translate.fmt("tip_installed"));
+            toolTip.SetToolTip(btnHidden, Translate.fmt("tip_hidden"));
+            toolTip.SetToolTip(btnHistory, Translate.fmt("tip_history"));
+            toolTip.SetToolTip(chkAll, Translate.fmt("tip_all"));
+            toolTip.SetToolTip(chkGrupe, Translate.fmt("tip_group"));
+            toolTip.SetToolTip(lblPatreon, "https://www.patreon.com/DavidXanatos");
+            toolTip.SetToolTip(txtFilter, Translate.fmt("tip_filter"));
+            toolTip.SetToolTip(btnSearchOff, Translate.fmt("tip_filter_off"));
+            toolTip.SetToolTip(dlSource, Translate.fmt("tip_source"));
+            toolTip.SetToolTip(chkOffline, Translate.fmt("tip_off"));
+            toolTip.SetToolTip(chkDownload, Translate.fmt("tip_cab"));
+            toolTip.SetToolTip(chkManual, Translate.fmt("tip_man"));
+            toolTip.SetToolTip(chkOld, Translate.fmt("tip_old"));
+            toolTip.SetToolTip(chkMsUpd, Translate.fmt("tip_ms"));
+            toolTip.SetToolTip(dlAutoCheck, Translate.fmt("tip_ac"));
+            toolTip.SetToolTip(chkNoUAC, Translate.fmt("tip_uac"));
+            toolTip.SetToolTip(chkBlockMS, Translate.fmt("tip_block_ms"));
+            toolTip.SetToolTip(radDisable, Translate.fmt("tip_au_off"));
+            toolTip.SetToolTip(radNotify, Translate.fmt("tip_au_notify"));
+            toolTip.SetToolTip(radDownload, Translate.fmt("tip_au_dl"));
+            toolTip.SetToolTip(radSchedule, Translate.fmt("tip_au_time"));
+            toolTip.SetToolTip(radDefault, Translate.fmt("tip_au_def"));
+            toolTip.SetToolTip(dlShDay, Translate.fmt("tip_sh_day"));
+            toolTip.SetToolTip(dlShTime, Translate.fmt("tip_sh_time"));
+            toolTip.SetToolTip(chkDisableAU, Translate.fmt("tip_au_dissable"));
+            toolTip.SetToolTip(chkHideWU, Translate.fmt("tip_hide_wu"));
+            toolTip.SetToolTip(chkStore, Translate.fmt("tip_store"));
+            toolTip.SetToolTip(chkDrivers, Translate.fmt("tip_drv"));
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (keyData == (Keys.Control | Keys.F))
             {
-                this.panelList.RowStyles[2].Height = mSearchBoxHeight;
+                // scaled to the DPI of the monitor the window is on
+                this.panelList.RowStyles[2].Height = mSearchBoxHeight * DeviceDpi / 96;
                 this.txtFilter.SelectAll();
                 this.txtFilter.Focus();
                 return true;

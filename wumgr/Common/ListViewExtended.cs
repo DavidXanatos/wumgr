@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Drawing;
 using System.Windows.Forms;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
@@ -160,10 +161,172 @@ namespace wumgr
             setGrpFooter(lvg, footerText);
         }
 
+        private const int WM_NOTIFY = 0x004E;
+        private const int WM_REFLECT = 0x2000;
+        private const int LVM_GETHEADER = (LVM_FIRST + 31);
+        private const int LVM_GETGROUPSTATE = (LVM_FIRST + 92);
+        private const int LVM_GETGROUPRECT = (LVM_FIRST + 98);
+        private const int LVGGR_HEADER = 1;
+        private const int LVGGR_LABEL = 2;
+        private const int NM_CUSTOMDRAW = -12;
+        private const int CDDS_PREPAINT = 0x1;
+        private const int CDDS_POSTPAINT = 0x2;
+        private const int CDDS_ITEMPREPAINT = 0x10001;
+        private const int CDRF_SKIPDEFAULT = 0x4;
+        private const int CDRF_NOTIFYPOSTPAINT = 0x10;
+        private const int CDRF_NOTIFYITEMDRAW = 0x20;
+        private const int CDIS_SELECTED = 0x1;
+        private const int LVCDI_GROUP = 1;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NMHDR
+        {
+            public IntPtr hwndFrom;
+            public IntPtr idFrom;
+            public int code;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int left, top, right, bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NMCUSTOMDRAW
+        {
+            public NMHDR hdr;
+            public int dwDrawStage;
+            public IntPtr hdc;
+            public RECT rc;
+            public IntPtr dwItemSpec;
+            public int uItemState;
+            public IntPtr lItemlParam;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NMLVCUSTOMDRAW
+        {
+            public NMCUSTOMDRAW nmcd;
+            public int clrText, clrTextBk, iSubItem, dwItemType, clrFace, iIconEffect, iIconPhase, iPartId, iStateId;
+            public RECT rcText;
+            public int uAlign;
+        }
+
+        private Color mHeaderBack = Color.Empty;
+        private Color mHeaderFore;
+        private Color mHeaderLine;
+
+        // draws the column header and the group titles in the given colors, Color.Empty as back color returns to the standard look
+        public void SetHeaderColors(Color back, Color fore, Color line)
+        {
+            mHeaderBack = back;
+            mHeaderFore = fore;
+            mHeaderLine = line;
+            Invalidate(true);
+        }
+
+        // custom draw of the column header, returns true when the message was handled
+        private bool DrawHeader(ref Message m)
+        {
+            NMHDR hdr = (NMHDR)m.GetLParam(typeof(NMHDR));
+            if (hdr.code != NM_CUSTOMDRAW || hdr.hwndFrom != SendMessage(Handle, LVM_GETHEADER, IntPtr.Zero, IntPtr.Zero))
+                return false;
+
+            NMCUSTOMDRAW cd = (NMCUSTOMDRAW)m.GetLParam(typeof(NMCUSTOMDRAW));
+            if (cd.dwDrawStage == CDDS_PREPAINT)
+            {
+                m.Result = (IntPtr)(CDRF_NOTIFYITEMDRAW | CDRF_NOTIFYPOSTPAINT);
+                return true;
+            }
+            if (cd.dwDrawStage != CDDS_ITEMPREPAINT && cd.dwDrawStage != CDDS_POSTPAINT)
+                return false;
+
+            using (Graphics g = Graphics.FromHdc(cd.hdc))
+            using (SolidBrush back = new SolidBrush(mHeaderBack), line = new SolidBrush(mHeaderLine))
+            {
+                if (cd.dwDrawStage == CDDS_POSTPAINT)
+                {
+                    // the part of the header right of the last column
+                    int right = 0;
+                    foreach (ColumnHeader col in Columns)
+                        right += col.Width;
+                    g.FillRectangle(back, right, 0, Width, Height);
+                    return true;
+                }
+
+                ColumnHeader column = Columns[(int)cd.dwItemSpec];
+                Rectangle rect = Rectangle.FromLTRB(cd.rc.left, cd.rc.top, cd.rc.right, cd.rc.bottom);
+                g.FillRectangle((cd.uItemState & CDIS_SELECTED) != 0 ? line : back, rect);
+                g.FillRectangle(line, rect.Right - 1, rect.Top, 1, rect.Height);
+
+                TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+                if (column.TextAlign == HorizontalAlignment.Right)
+                    flags |= TextFormatFlags.Right;
+                else if (column.TextAlign == HorizontalAlignment.Center)
+                    flags |= TextFormatFlags.HorizontalCenter;
+                TextRenderer.DrawText(g, column.Text, Font, Rectangle.Inflate(rect, -rect.Height / 6, 0), mHeaderFore, flags);
+            }
+            m.Result = (IntPtr)CDRF_SKIPDEFAULT;
+            return true;
+        }
+
+        [DllImport("User32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int Msg, IntPtr wParam, ref RECT lParam);
+
+        // paints the group title, line and collapse arrow over the ones drawn by Windows, whose dark colors can not be changed, returns true when the message was handled
+        private bool DrawGroup(ref Message m)
+        {
+            if (((NMHDR)m.GetLParam(typeof(NMHDR))).code != NM_CUSTOMDRAW)
+                return false;
+
+            NMLVCUSTOMDRAW cd = (NMLVCUSTOMDRAW)m.GetLParam(typeof(NMLVCUSTOMDRAW));
+            if (cd.dwItemType != LVCDI_GROUP)
+                return false;
+
+            if (cd.nmcd.dwDrawStage == CDDS_POSTPAINT)
+                foreach (ListViewGroup group in Groups)
+                    if (GetGroupID(group) == (int)cd.nmcd.dwItemSpec)
+                        using (Graphics g = Graphics.FromHdc(cd.nmcd.hdc))
+                        using (SolidBrush back = new SolidBrush(BackColor))
+                        using (Pen line = new Pen(mHeaderLine))
+                        {
+                            Rectangle rect = Rectangle.FromLTRB(cd.rcText.left, cd.rcText.top, cd.rcText.right, cd.rcText.bottom);
+                            g.FillRectangle(back, rect);
+
+                            RECT header = new RECT(), label = new RECT();
+                            header.top = LVGGR_HEADER;
+                            label.top = LVGGR_LABEL;
+                            SendMessage(Handle, LVM_GETGROUPRECT, cd.nmcd.dwItemSpec, ref header);
+                            SendMessage(Handle, LVM_GETGROUPRECT, cd.nmcd.dwItemSpec, ref label);
+                            rect = Rectangle.FromLTRB(label.left, rect.Top, rect.Right, rect.Bottom);
+                            TextRenderer.DrawText(g, group.Header, Font, rect, mHeaderFore, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                            int state = (int)SendMessage(Handle, LVM_GETGROUPSTATE, cd.nmcd.dwItemSpec, (IntPtr)(ListViewGroupState.Collapsed | ListViewGroupState.Collapsible));
+                            bool collapsible = (state & (int)ListViewGroupState.Collapsible) != 0;
+
+                            // same places as the line and arrow of Windows, measured on a 31 pixel high header
+                            int height = header.bottom - header.top, size = height / 6;
+                            int x = header.right - height * 17 / 31, y = header.top + height * 14 / 31;
+                            g.DrawLine(line, label.right + size, y, collapsible ? x - height * 17 / 31 : header.right - size, y);
+                            if (collapsible)
+                            {
+                                // the arrow points down while the group is collapsed
+                                int dir = (state & (int)ListViewGroupState.Collapsed) != 0 ? 1 : -1;
+                                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                                using (Pen arrow = new Pen(mHeaderFore, Math.Max(2, size / 2)))
+                                    g.DrawLines(arrow, new Point[] { new Point(x - size, y - dir * size / 2), new Point(x, y + dir * size / 2), new Point(x + size, y - dir * size / 2) });
+                            }
+                        }
+            m.Result = (IntPtr)CDRF_NOTIFYPOSTPAINT;
+            return true;
+        }
+
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == WM_LBUTTONUP)
                 base.DefWndProc(ref m);
+            if (!mHeaderBack.IsEmpty && ((m.Msg == WM_NOTIFY && DrawHeader(ref m)) || (m.Msg == WM_REFLECT + WM_NOTIFY && DrawGroup(ref m))))
+                return;
             base.WndProc(ref m);
         }
     }
